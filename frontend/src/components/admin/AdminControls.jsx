@@ -3,7 +3,7 @@ export function SectionTitle({ eyebrow, title, description, action }) {
     <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         {eyebrow && (
-          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-orange-700">
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-emerald-700">
             {eyebrow}
           </p>
         )}
@@ -23,7 +23,12 @@ export function StatusPill({ status }) {
     Cooking: "bg-amber-100 text-amber-800",
     Ready: "bg-emerald-100 text-emerald-800",
     "On Delivery": "bg-blue-100 text-blue-800",
+    Accepted: "bg-blue-100 text-blue-800",
+    "At cafe": "bg-blue-100 text-blue-800",
+    "Picked up": "bg-indigo-100 text-indigo-800",
+    "On the way": "bg-indigo-100 text-indigo-800",
     Delivered: "bg-slate-100 text-slate-700",
+    Cancelled: "bg-red-100 text-red-700",
     "Claim Open": "bg-orange-100 text-orange-800",
     Active: "bg-emerald-100 text-emerald-800",
     Idle: "bg-slate-100 text-slate-600",
@@ -44,7 +49,7 @@ export function PrimaryButton({ children, className = "", ...props }) {
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-full bg-blue-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {children}
     </button>

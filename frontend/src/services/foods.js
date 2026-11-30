@@ -2,10 +2,12 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000
 const FOODS_API_URL = `${API_BASE_URL.replace(/\/$/, "")}/foods`;
 
 async function request(path = "", options = {}) {
+  const token = localStorage.getItem("adminToken");
   const response = await fetch(`${FOODS_API_URL}${path}`, {
     ...options,
     headers: {
       ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });

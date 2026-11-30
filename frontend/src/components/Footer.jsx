@@ -111,7 +111,7 @@ const Footer = () => {
                         </li>
                         <li>
                             <Link
-                                to="/login"
+                                to="/customer/login"
                                 className="transition hover:text-orange-400"
                             >
                                 Sign In
@@ -119,7 +119,7 @@ const Footer = () => {
                         </li>
                         <li>
                             <Link
-                                to="/register/customer"
+                                to="/customer/signup"
                                 className="transition hover:text-orange-400"
                             >
                                 Create Account
