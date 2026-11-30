@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import FoodCard from "../../components/FoodCard";
+import { getFoods } from "../../services/foods";
 
 const CART_KEY = "cafe-cart";
 
@@ -17,144 +18,36 @@ function hasCustomerSession() {
   }
 }
 
-const categories = [
-  "All",
-  "Burgers",
-  "Pizza",
-  "Pasta",
-  "Chicken",
-  "Drinks",
-];
-
-// Start of the food item mapping
-
-const foods = [
-  {
-    id: 1,
-    name: "Classic Beef Burger",
-    category: "Burgers",
-    description: "Juicy beef, fresh lettuce, cheese and special sauce.",
-    ingredients: [
-      "Beef patty",
-      "Fresh lettuce",
-      "Cheese",
-      "Tomato",
-      "Special sauce",
-    ],
-    preparationTime: "15–20 min",
-    serving: "1 person",
-    price: 280,
-    image:
-      "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=700&q=80",
-    popular: true,
-  },
-  {
-    id: 2,
-    name: "Margherita Pizza",
-    category: "Pizza",
-    description: "Fresh mozzarella, tomato sauce and aromatic basil.",
-    ingredients: [
-      "Pizza dough",
-      "Tomato sauce",
-      "Mozzarella cheese",
-      "Fresh basil",
-      "Olive oil",
-    ],
-    preparationTime: "20–25 min",
-    serving: "1–2 persons",
-    price: 450,
-    image:
-      "https://images.unsplash.com/photo-1579751626657-72bc17010498?auto=format&fit=crop&w=700&q=80",
-    popular: true,
-  },
-  {
-    id: 3,
-    name: "Creamy Alfredo Pasta",
-    category: "Pasta",
-    description: "Creamy white sauce pasta with herbs and parmesan.",
-    ingredients: [
-      "Pasta",
-      "Creamy white sauce",
-      "Parmesan cheese",
-      "Garlic",
-      "Italian herbs",
-    ],
-    preparationTime: "15–20 min",
-    serving: "1 person",
-    price: 320,
-    image:
-      "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=700&q=80",
-    popular: false,
-  },
-  {
-    id: 4,
-    name: "Crispy Fried Chicken",
-    category: "Chicken",
-    description: "Golden, crispy chicken with our signature seasoning.",
-    ingredients: [
-      "Chicken",
-      "Crispy coating",
-      "Flour",
-      "Signature seasoning",
-      "Cooking spices",
-    ],
-    preparationTime: "20–25 min",
-    serving: "1 person",
-    price: 260,
-    image:
-      "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=700&q=80",
-    popular: true,
-  },
-  {
-    id: 5,
-    name: "Double Cheese Burger",
-    category: "Burgers",
-    description: "Double cheese, grilled beef and a soft toasted bun.",
-    ingredients: [
-      "Double beef patties",
-      "Cheddar cheese",
-      "Toasted burger bun",
-      "Fresh lettuce",
-      "Special sauce",
-    ],
-    preparationTime: "15–20 min",
-    serving: "1 person",
-    price: 350,
-    image:
-      "https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?auto=format&fit=crop&w=700&q=80",
-    popular: false,
-  },
-  {
-    id: 6,
-    name: "Fresh Lemon Drink",
-    category: "Drinks",
-    description: "A refreshing chilled lemon drink for any time.",
-    ingredients: [
-      "Fresh lemon",
-      "Water",
-      "Sugar",
-      "Ice",
-    ],
-    preparationTime: "5 min",
-    serving: "1 glass",
-    price: 100,
-    image:
-      "https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=700&q=80",
-    popular: false,
-  },
-];
-
-// End of the food items
-
 function Home() {
-  const [activeCategory, setActiveCategory] = useState("All");
+  const [foods, setFoods] = useState([]);
+  const [foodsLoading, setFoodsLoading] = useState(true);
+  const [foodsError, setFoodsError] = useState("");
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
 
-  const filteredFoods =
-    activeCategory === "All"
-      ? foods
-      : foods.filter((food) => food.category === activeCategory);
+  useEffect(() => {
+    let active = true;
+    getFoods()
+      .then((items) => {
+        if (active) {
+          setFoods(
+            items
+              .filter((food) => food.available !== false)
+              .slice(0, 6)
+              .map((food) => ({ ...food, id: food._id })),
+          );
+        }
+      })
+      .catch((error) => {
+        if (active) setFoodsError(error.message || "Could not load the menu.");
+      })
+      .finally(() => {
+        if (active) setFoodsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function addToCart(food) {
     if (!hasCustomerSession()) {
@@ -376,13 +269,25 @@ function Home() {
 
         {/* Reusable Food Cards */}
         <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredFoods.map((food) => (
+          {foodsLoading ? (
+            <p role="status" className="col-span-full py-10 text-center text-sm text-gray-500">
+              Loading the menu...
+            </p>
+          ) : foodsError ? (
+            <p role="alert" className="col-span-full rounded-2xl bg-rose-50 p-5 text-center text-sm font-semibold text-rose-700">
+              {foodsError}
+            </p>
+          ) : foods.length ? foods.map((food) => (
             <FoodCard
               key={food.id}
               food={food}
               onAddToCart={addToCart}
             />
-          ))}
+          )) : (
+            <p className="col-span-full py-10 text-center text-sm text-gray-500">
+              Our menu is being refreshed. Please check back soon.
+            </p>
+          )}
         </div>
 
         {/* Full Menu Button */}

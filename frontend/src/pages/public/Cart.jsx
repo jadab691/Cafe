@@ -8,6 +8,7 @@ import {
   CheckCircle,
   ArrowLeft,
 } from "lucide-react";
+import { createOrder } from "../../services/orders";
 
 const CART_KEY = "cafe-cart";
 
@@ -46,6 +47,9 @@ export default function Cart() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
+  const [placedOrder, setPlacedOrder] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState("");
   const [customer, setCustomer] = useState({
     name: "",
     phone: "",
@@ -133,23 +137,34 @@ export default function Cart() {
     }));
   }
 
-  function handlePlaceOrder(event) {
+  async function handlePlaceOrder(event) {
     event.preventDefault();
 
-    if (cartItems.length === 0) {
-      return;
+    if (cartItems.length === 0 || submitting) return;
+    setSubmitting(true);
+    setOrderError("");
+    try {
+      const order = await createOrder(localStorage.getItem("customerToken"), {
+        name: customer.name,
+        phone: customer.phone,
+        address: customer.address,
+        paymentMethod: customer.payment,
+        items: cartItems.map((item) => ({
+          foodId: String(item.id),
+          name: item.name,
+          quantity: Number(item.quantity || 1),
+        })),
+      });
+      setPlacedOrder(order);
+      setOrderNumber(order._id);
+      clearCart();
+      setCheckoutOpen(false);
+      setOrderPlaced(true);
+    } catch (requestError) {
+      setOrderError(requestError.message || "Could not place your order.");
+    } finally {
+      setSubmitting(false);
     }
-
-    // Demo order confirmation (no backend connected).
-    const generatedOrderNumber =
-      `CAFE-${Date.now().toString().slice(-6)}`;
-
-    setOrderNumber(generatedOrderNumber);
-
-    clearCart();
-
-    setCheckoutOpen(false);
-    setOrderPlaced(true);
   }
 
   return (
@@ -184,16 +199,15 @@ export default function Cart() {
             </h2>
 
             <p className="mt-3 text-stone-600">
-              Thank you, {customer.name}. Your demo order confirmation
-              has been generated.
+              Thank you, {customer.name}. Your order has been sent to the cafe.
             </p>
 
             <p className="mt-3 font-semibold text-orange-600">
-              Order ID: {orderNumber}
+              Order ID: {orderNumber.slice(-8).toUpperCase()}
             </p>
 
             <p className="mt-2 text-sm text-stone-500">
-              Payment method: {customer.payment}
+              Total: {formatPrice(placedOrder?.total)} · Payment: {customer.payment}
             </p>
 
             <Link
@@ -340,16 +354,21 @@ export default function Cart() {
                     <span>{formatPrice(totalPrice)}</span>
                   </div>
 
+                  <div className="mt-3 flex justify-between text-stone-600">
+                    <span>Delivery fee</span>
+                    <span>{formatPrice(70)}</span>
+                  </div>
+
                   <div className="mt-4 flex justify-between border-t border-stone-200 pt-4 text-xl font-bold">
                     <span>Total</span>
 
                     <span className="text-orange-600">
-                      {formatPrice(totalPrice)}
+                      {formatPrice(totalPrice + 70)}
                     </span>
                   </div>
 
                   <p className="mt-3 text-xs leading-5 text-stone-500">
-                    Delivery charges, if applicable, are not included.
+                    Delivery fee included.
                   </p>
 
                   {/* Checkout button is enabled */}
@@ -403,6 +422,12 @@ export default function Cart() {
             <p className="mt-2 text-sm text-stone-500">
               Enter your delivery information.
             </p>
+
+            {orderError && (
+              <p role="alert" className="mt-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm font-semibold text-red-700">
+                {orderError}
+              </p>
+            )}
 
             <form
               onSubmit={handlePlaceOrder}
@@ -506,21 +531,21 @@ export default function Cart() {
                 <div className="mt-2 flex justify-between gap-4 font-bold">
                   <span>Order Total</span>
                   <span className="text-orange-600">
-                    {formatPrice(totalPrice)}
+                    {formatPrice(totalPrice + 70)}
                   </span>
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full rounded-full bg-orange-500 px-5 py-3.5 font-semibold text-white transition hover:bg-orange-600 active:scale-[0.98]"
+                disabled={submitting}
+                className="w-full rounded-full bg-orange-500 px-5 py-3.5 font-semibold text-white transition hover:bg-orange-600 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
               >
-                Place Order · {formatPrice(totalPrice)}
+                {submitting ? "Placing order..." : `Place Order · ${formatPrice(totalPrice + 70)}`}
               </button>
 
               <p className="text-center text-xs leading-5 text-stone-500">
-                Demo checkout only. This does not send an actual order
-                to the cafe.
+                Your order will be sent to the cafe kitchen for confirmation.
               </p>
             </form>
           </section>

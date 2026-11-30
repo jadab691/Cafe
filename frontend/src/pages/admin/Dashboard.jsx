@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 import AdminLayout from "./AdminLayout";
 import { SectionTitle } from "../../components/admin/AdminControls";
-import { demoOrders } from "./adminData";
+import { getAdminOrders } from "../../services/admin";
 import {
   DashboardMetrics,
   OrderPipeline,
@@ -10,7 +11,24 @@ import {
 } from "./DashboardSections";
 
 export default function Dashboard() {
-  const pending = demoOrders.filter((order) => order.status === "Pending").length;
+  const token = localStorage.getItem("adminToken");
+  const [orders, setOrders] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getAdminOrders(token)
+      .then((items) => {
+        if (active) setOrders(items);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || "Could not load dashboard orders.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
+  const pending = orders.filter((order) => order.status === "Pending").length;
 
   return (
     <AdminLayout>
@@ -25,15 +43,16 @@ export default function Dashboard() {
         }
       />
 
+      {error && <p role="alert" className="mb-5 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
       <PendingOrdersNotice count={pending} />
-      <DashboardMetrics />
+      <DashboardMetrics orders={orders} />
 
       <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
-        <OrderPipeline />
+        <OrderPipeline orders={orders} />
         <QuickActions />
       </div>
 
-      <RecentOrders orders={demoOrders.slice(0, 3)} />
+      <RecentOrders orders={orders.slice(0, 5)} />
     </AdminLayout>
   );
 }

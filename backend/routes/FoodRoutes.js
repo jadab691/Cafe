@@ -1,6 +1,7 @@
 
 import express from "express";
 import Food from "../models/Food.js";
+import adminAuth from "../middleware/adminAuth.js";
 
 const router = express.Router();
 
@@ -32,7 +33,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // POST - Add new food
-router.post("/", async (req, res) => {
+router.post("/", adminAuth, async (req, res) => {
     try {
         const {
             name,
@@ -85,7 +86,7 @@ router.post("/", async (req, res) => {
 });
 
 // PUT - Update food
-router.put("/:id", async (req, res) => {
+router.put("/:id", adminAuth, async (req, res) => {
     try {
         const { name, category, price, time, description, image, badge, available } = req.body;
         const foodData = { name, category, price, time, description, image, badge, available };
@@ -119,7 +120,7 @@ router.put("/:id", async (req, res) => {
 });
 
 // DELETE - Delete food
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", adminAuth, async (req, res) => {
     try {
         const food = await Food.findByIdAndDelete(req.params.id);
 

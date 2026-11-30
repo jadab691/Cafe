@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminLayout from "./AdminLayout";
 import {
   PrimaryButton,
@@ -6,215 +6,236 @@ import {
   SectionTitle,
   StatusPill,
 } from "../../components/admin/AdminControls";
-import { demoOrders } from "./adminData";
+import { useSearchParams } from "react-router-dom";
+import { getAdminOrders, updateAdminOrder } from "../../services/admin";
 
-const filters = ["All", "Pending", "Cooking", "Ready", "On Delivery"];
+const filters = [
+  "All",
+  "Pending",
+  "Cooking",
+  "Ready",
+  "Accepted",
+  "At cafe",
+  "Picked up",
+  "On the way",
+  "Delivered",
+  "Cancelled",
+];
+const money = (value) => `৳${Number(value || 0).toLocaleString("en-BD")}`;
 
 export default function ManageOrders() {
-  const [orders, setOrders] = useState(demoOrders);
-  const [filter, setFilter] = useState("All");
+  const token = localStorage.getItem("adminToken");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [orders, setOrders] = useState([]);
+  const [filter, setFilter] = useState(searchParams.get("status") || "All");
   const [search, setSearch] = useState("");
-  const [times, setTimes] = useState({});
+  const [prepTimes, setPrepTimes] = useState({});
+  const [busyOrder, setBusyOrder] = useState("");
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const loadOrders = useCallback(async () => {
+    try {
+      const items = await getAdminOrders(token);
+      setOrders(items);
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message || "Could not load orders.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshOrders = () => getAdminOrders(token)
+      .then((items) => {
+        if (active) {
+          setOrders(items);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || "Could not load orders.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    refreshOrders();
+    const interval = window.setInterval(refreshOrders, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [token]);
 
   const visible = useMemo(
     () =>
-      orders.filter(
-        (o) =>
-          (filter === "All" || o.status === filter) &&
-          `${o.id} ${o.phone} ${o.customer}`
-            .toLowerCase()
-            .includes(search.toLowerCase()),
-      ),
+      orders.filter((order) => {
+        const customer = order.customer || {};
+        const matchesFilter = filter === "All" || order.status === filter;
+        const searchable = [
+          order._id,
+          customer.name,
+          customer.phone,
+          customer.address,
+        ].join(" ").toLowerCase();
+        return matchesFilter && searchable.includes(search.toLowerCase());
+      }),
     [orders, filter, search],
   );
 
-  const confirm = (id) => {
-    setOrders((old) =>
-      old.map((o) =>
-        o.id === id
-          ? { ...o, status: "Cooking", prepTime: times[id] || 25 }
-          : o,
-      ),
-    );
-    setMessage(`${id} confirmed. Kitchen ETA has been set.`);
+  const changeStatus = async (order, status) => {
+    setBusyOrder(order._id);
+    setMessage("");
+    setError("");
+    try {
+      const updated = await updateAdminOrder(token, order._id, {
+        status,
+        ...(status === "Cooking" ? { prepTime: prepTimes[order._id] || 25 } : {}),
+      });
+      setOrders((current) => current.map((item) => item._id === updated._id ? { ...item, ...updated } : item));
+      setMessage(`Order #${String(updated._id).slice(-6).toUpperCase()} updated to ${updated.status}.`);
+    } catch (requestError) {
+      setError(requestError.message || "Could not update order.");
+    } finally {
+      setBusyOrder("");
+    }
   };
-
-  const advance = (id, status) =>
-    setOrders((old) => old.map((o) => (o.id === id ? { ...o, status } : o)));
 
   return (
     <AdminLayout>
       <SectionTitle
         eyebrow="Kitchen operations"
         title="Manage Orders"
-        description="Review orders and manage kitchen-to-delivery progress."
+        description="Review customer orders and manage kitchen-to-delivery progress."
         action={
           <span className="rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
-            ● Live Sync: ON
+            ● Database sync
           </span>
         }
       />
-      {message && (
-        <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
-          {message}
+
+      {message && <div role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{message}</div>}
+      {error && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">
+          {error}
+          <button type="button" onClick={() => { setLoading(true); loadOrders(); }} className="font-bold underline">Retry</button>
         </div>
       )}
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder="Search ID, phone, customer..."
-        />
-        <span className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-600 shadow-sm">
-          ▣ COD
-        </span>
+
+      <div className="mb-4">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search order ID, phone or customer..." />
       </div>
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-        {filters.map((f) => (
+        {filters.map((status) => (
           <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${filter === f ? "bg-orange-500 text-white" : "bg-white text-slate-600"}`}
+            key={status}
+            type="button"
+            onClick={() => {
+              setFilter(status);
+              setSearchParams(status === "All" ? {} : { status });
+            }}
+            className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${
+              filter === status ? "bg-emerald-600 text-white" : "bg-white text-slate-600"
+            }`}
           >
-            {f}{" "}
-            {f === "All"
-              ? `(${orders.length})`
-              : `(${orders.filter((o) => o.status === f).length})`}
+            {status} ({status === "All" ? orders.length : orders.filter((order) => order.status === status).length})
           </button>
         ))}
       </div>
 
-      <div>
-        {visible.map((order) => (
-          <article
-            key={order.id}
-            className="border-b border-orange-900 py-5 first:border-t"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-extrabold">
-                  {order.id}{" "}
-                  <span className="ml-2 text-xs font-medium text-slate-400">
-                    {order.time}
-                  </span>
-                </h2>
-                <div className="mt-1 flex items-center gap-2">
-                  <StatusPill status={order.status} />
-                  {order.status === "Pending" && (
-                    <span className="text-xs font-bold text-orange-700">
-                      Action Required
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-xl font-extrabold text-orange-800">
-                  Tk {order.amount}
-                </p>
-                <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold">
-                  {order.payment}
-                </span>
-              </div>
-            </div>
-            <div className="mt-4 rounded-xl border border-orange-100 bg-orange-50 p-3">
-              <p className="font-bold">{order.customer}</p>
-              <p className="text-sm text-slate-600">☎ {order.phone}</p>
-              <p className="text-sm text-slate-500">⌖ {order.address}</p>
-            </div>
-            <div className="my-4 space-y-2">
-              {order.items.map((item, i) => (
-                <div key={i} className="flex justify-between gap-3 text-sm">
-                  <span>
-                    <b className="mr-2 rounded bg-orange-100 px-2 py-1 text-orange-800">
-                      {item.qty}×
-                    </b>
-                    {item.name}
-                  </span>
-                  <span className="font-semibold">Tk {item.price}</span>
-                </div>
-              ))}
-            </div>
-
-            {order.status === "Pending" && (
-              <div className="rounded-xl bg-orange-50 p-3">
-                <div className="mb-2 flex justify-between text-sm font-bold">
-                  <span>♨ Select Kitchen Prep Time</span>
-                  <span>{times[order.id] || 25} mins</span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {[15, 25, 35].map((n) => (
-                    <button
-                      key={n}
-                      onClick={() =>
-                        setTimes((old) => ({ ...old, [order.id]: n }))
-                      }
-                      className={`rounded-full px-2 py-2 text-xs font-bold ${(times[order.id] || 25) === n ? "bg-orange-300 text-white" : "bg-white text-slate-700"}`}
-                    >
-                      +{n} mins
-                    </button>
-                  ))}
-                </div>
-                <PrimaryButton
-                  onClick={() => confirm(order.id)}
-                  className="mt-3 w-full"
-                >
-                  ✓ Confirm & Set ETA
-                </PrimaryButton>
-              </div>
-            )}
-            {order.status === "Cooking" && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-3">
-                <p className="text-sm font-semibold">
-                  Kitchen is preparing this order.
-                </p>
-                <PrimaryButton onClick={() => advance(order.id, "Ready")}>
-                  Mark Kitchen Ready
-                </PrimaryButton>
-              </div>
-            )}
-            {order.status === "Ready" && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3">
+      {loading ? (
+        <p role="status" className="border-y border-emerald-100 py-10 text-center text-slate-500">Loading orders...</p>
+      ) : (
+        <div>
+          {visible.map((order) => (
+            <article key={order._id} className="border-b border-emerald-100 py-5 first:border-t">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-bold text-emerald-800">Claim Open</p>
-                  <p className="text-xs text-slate-600">
-                    Broadcast to available delivery partners.
-                  </p>
+                  <h2 className="text-lg font-extrabold">
+                    Order #{String(order._id).slice(-8).toUpperCase()}
+                    <span className="ml-2 text-xs font-medium text-slate-400">{new Date(order.createdAt).toLocaleString()}</span>
+                  </h2>
+                  <div className="mt-1 flex items-center gap-2">
+                    <StatusPill status={order.status} />
+                    {order.status === "Pending" && <span className="text-xs font-bold text-orange-700">Action required</span>}
+                  </div>
                 </div>
-                <PrimaryButton onClick={() => advance(order.id, "On Delivery")}>
-                  Assign First Rider
-                </PrimaryButton>
+                <div className="text-right">
+                  <p className="text-xl font-extrabold text-emerald-800">{money(order.total)}</p>
+                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold">{order.paymentMethod}</span>
+                </div>
               </div>
-            )}
-            {order.status === "On Delivery" && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-blue-50 p-3">
-                <div>
-                  <p className="font-bold">
-                    Rider: {order.rider || "Rahim Khan"}
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    ☎ 01712-345678 · Confirmed → Cooked → Picked → On Way
-                  </p>
-                </div>
 
-                <PrimaryButton onClick={() => advance(order.id, "Delivered")}>
-                  Mark Delivered
-                </PrimaryButton>
+              <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
+                <p className="font-bold">{order.customer?.name}</p>
+                <p className="text-sm text-slate-600">☎ {order.customer?.phone}</p>
+                <p className="text-sm text-slate-500">⌖ {order.customer?.address}</p>
               </div>
-            )}
-            {order.status === "Delivered" && (
-              <p className="rounded-xl bg-slate-50 p-3 text-sm font-semibold text-slate-600">
-                Order delivered successfully.
-              </p>
-            )}
-          </article>
-        ))}
-        {visible.length === 0 && (
-          <p className="border-y border-orange-100 py-10 text-center text-slate-500">
-            No matching orders found.
-          </p>
-        )}
-      </div>
+
+              <div className="my-4 space-y-2">
+                {(order.items || []).map((item, index) => (
+                  <div key={`${item.name}-${index}`} className="flex justify-between gap-3 text-sm">
+                    <span><b className="mr-2 rounded bg-emerald-100 px-2 py-1 text-emerald-800">{item.quantity}×</b>{item.name}</span>
+                    <span className="font-semibold">{money(item.unitPrice * item.quantity)}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between border-t border-emerald-100 pt-2 text-xs text-slate-500">
+                  <span>Delivery fee</span><span>{money(order.deliveryFee)}</span>
+                </div>
+              </div>
+
+              {order.status === "Pending" && (
+                <div className="rounded-xl bg-amber-50 p-3">
+                  <div className="mb-2 flex justify-between text-sm font-bold">
+                    <label htmlFor={`prep-${order._id}`}>Kitchen prep time</label>
+                    <span>{prepTimes[order._id] || order.prepTime || 25} mins</span>
+                  </div>
+                  <select
+                    id={`prep-${order._id}`}
+                    value={prepTimes[order._id] || order.prepTime || 25}
+                    onChange={(event) => setPrepTimes((current) => ({ ...current, [order._id]: Number(event.target.value) }))}
+                    className="w-full rounded-lg border border-amber-100 bg-white px-3 py-2 text-sm"
+                  >
+                    {[15, 25, 35, 45].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+                  </select>
+                  <PrimaryButton disabled={busyOrder === order._id} onClick={() => changeStatus(order, "Cooking")} className="mt-3 w-full">
+                    {busyOrder === order._id ? "Updating..." : "Confirm & start cooking"}
+                  </PrimaryButton>
+                </div>
+              )}
+              {order.status === "Cooking" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-3">
+                  <p className="text-sm font-semibold">Kitchen is preparing this order · ETA {order.prepTime} mins</p>
+                  <PrimaryButton disabled={busyOrder === order._id} onClick={() => changeStatus(order, "Ready")}>
+                    Mark kitchen ready
+                  </PrimaryButton>
+                </div>
+              )}
+              {order.status === "Ready" && (
+                <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
+                  Delivery is available for nearby online riders.
+                </p>
+              )}
+              {["Accepted", "At cafe", "Picked up", "On the way"].includes(order.status) && (
+                <div className="rounded-xl bg-blue-50 p-3 text-sm">
+                  <p className="font-bold">Rider progress: {order.status}</p>
+                  {order.rider && <p className="mt-1 text-slate-600">{order.rider.name} · {order.rider.phone}</p>}
+                </div>
+              )}
+              {order.status === "Delivered" && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">Order delivered successfully.</p>}
+              {order.status === "Cancelled" && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">Order cancelled.</p>}
+            </article>
+          ))}
+          {visible.length === 0 && (
+            <p className="border-y border-emerald-100 py-10 text-center text-slate-500">
+              {orders.length ? "No matching orders found." : "No customer orders have been placed yet."}
+            </p>
+          )}
+        </div>
+      )}
     </AdminLayout>
   );
 }

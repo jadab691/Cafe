@@ -1,23 +1,11 @@
 import { Link } from "react-router-dom";
 import { StatusPill } from "../../components/admin/AdminControls";
 
-const metrics = [
-  { label: "Today's Revenue", value: "Tk 24,850", note: "↗ 14.2% from yesterday" },
-  { label: "Total Orders Today", value: "68", note: "8 active orders" },
-  { label: "Average Prep Time", value: "18 mins", note: "Kitchen SLA" },
-  { label: "Delivery Fleet", value: "4 Online", note: "2 on run · 2 idle" },
-];
-
-const pipeline = [
-  { count: "2", label: "Pending" },
-  { count: "3", label: "Cooking" },
-  { count: "2", label: "Ready" },
-  { count: "1", label: "On Delivery" },
-];
-
 const actions = [
   { label: "＋ Add Food", path: "/admin/add-food" },
   { label: "▤ Manage Orders", path: "/admin/orders" },
+  { label: "↗ View Analytics", path: "/admin/analytics" },
+  { label: "◇ Check Inventory", path: "/admin/inventory" },
   { label: "★ Customer Reviews", path: "/admin/reviews" },
   { label: "♙ View Staff", path: "/admin/staff" },
 ];
@@ -44,7 +32,7 @@ export function PendingOrdersNotice({ count }) {
         </div>
         <div className="flex flex-wrap gap-2 pl-16 sm:pl-0">
           <Link
-            to="/admin/review-now"
+            to="/admin/orders?status=Pending"
             className="rounded-full bg-orange-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-orange-600"
           >
             Review Now →
@@ -61,10 +49,20 @@ export function PendingOrdersNotice({ count }) {
   );
 }
 
-export function DashboardMetrics() {
+export function DashboardMetrics({ orders }) {
+  const activeOrders = orders.filter((order) =>
+    ["Pending", "Cooking", "Ready", "Accepted", "At cafe", "Picked up", "On the way"].includes(order.status),
+  ).length;
+  const deliveredOrders = orders.filter((order) => order.status === "Delivered");
+  const revenue = deliveredOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
   return (
-    <dl className="mb-9 grid grid-cols-2 gap-x-5 gap-y-6 border-y border-green-200 py-5 lg:grid-cols-4 bg-gradient-to-br from-orange-200 via-white to-green-100">
-      {metrics.map((metric) => (
+    <dl className="mb-9 grid grid-cols-2 gap-x-5 gap-y-6 border-y border-emerald-200 py-5 lg:grid-cols-4 bg-gradient-to-br from-emerald-100 via-white to-orange-50 rounded-2xl px-4">
+      {[
+        { label: "Delivered Revenue", value: `৳${revenue.toLocaleString("en-BD")}`, note: `${deliveredOrders.length} completed orders` },
+        { label: "Total Orders", value: orders.length, note: `${activeOrders} active orders` },
+        { label: "Pending Orders", value: orders.filter((order) => order.status === "Pending").length, note: "Need kitchen confirmation" },
+        { label: "Ready for Pickup", value: orders.filter((order) => order.status === "Ready").length, note: "Available to riders" },
+      ].map((metric) => (
         <div key={metric.label} className="min-w-0 border-l-2 border-orange-200 pl-3 sm:pl-4">
           <dt className="text-sm font-semibold text-slate-700">{metric.label}</dt>
           <dd className="text-xl font-extrabold text-slate-900 sm:text-2xl">
@@ -77,7 +75,14 @@ export function DashboardMetrics() {
   );
 }
 
-export function OrderPipeline() {
+export function OrderPipeline({ orders }) {
+  const deliveryStatuses = ["Accepted", "At cafe", "Picked up", "On the way"];
+  const pipeline = [
+    { count: orders.filter((order) => order.status === "Pending").length, label: "Pending" },
+    { count: orders.filter((order) => order.status === "Cooking").length, label: "Cooking" },
+    { count: orders.filter((order) => order.status === "Ready").length, label: "Ready" },
+    { count: orders.filter((order) => deliveryStatuses.includes(order.status)).length, label: "On Delivery" },
+  ];
   return (
     <section aria-labelledby="pipeline-heading">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
@@ -142,15 +147,15 @@ export function RecentOrders({ orders }) {
           >
             <div>
               <p className="font-bold text-slate-900">
-                {order.id} <span className="ml-2 text-xs font-normal text-slate-500">{order.time}</span>
+                #{String(order._id).slice(-6).toUpperCase()} <span className="ml-2 text-xs font-normal text-slate-500">{String(order.createdAt).slice(0, 16).replace("T", " ")}</span>
               </p>
               <p className="text-sm text-slate-500">
-                {order.customer} · {order.payment}
+                {order.customer?.name} · {order.paymentMethod}
               </p>
             </div>
             <div className="flex items-center gap-3">
               <StatusPill status={order.status} />
-              <strong className="text-orange-700">Tk {order.amount}</strong>
+              <strong className="text-emerald-700">৳{Number(order.total || 0).toLocaleString("en-BD")}</strong>
             </div>
           </li>
         ))}
