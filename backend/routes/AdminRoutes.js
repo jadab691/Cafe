@@ -54,6 +54,28 @@ router.get("/orders", async (req, res) => {
   }
 });
 
+router.get("/rider-reviews", async (req, res) => {
+  try {
+    const orders = await Order.find({ "riderReview.reviewedAt": { $exists: true } })
+      .populate("rider", "name phone vehicle")
+      .sort({ "riderReview.reviewedAt": -1 })
+      .limit(200)
+      .lean();
+    return res.json({ reviews: orders.map((order) => ({
+      id: order._id,
+      orderId: order._id,
+      customer: order.customer?.name || "Customer",
+      rider: order.rider,
+      rating: order.riderReview.rating,
+      comment: order.riderReview.comment,
+      date: order.riderReview.reviewedAt,
+    })) });
+  } catch (error) {
+    console.error("Could not load rider reviews:", error);
+    return res.status(500).json({ message: "Could not load rider reviews." });
+  }
+});
+
 router.patch("/orders/:orderId/status", async (req, res) => {
   if (!mongoose.isObjectIdOrHexString(req.params.orderId)) {
     return res.status(400).json({ message: "Invalid order ID." });

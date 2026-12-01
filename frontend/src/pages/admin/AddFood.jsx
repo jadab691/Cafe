@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AdminLayout from "./AdminLayout";
 import { PrimaryButton, SectionTitle } from "../../components/admin/AdminControls";
-import { createFood, getFood, updateFood } from "../../services/foods";
+import { createFood, getFood, updateFood, uploadFoodImage } from "../../services/foods";
 
 const emptyFood = {
   name: "",
@@ -25,6 +25,7 @@ function FoodForm({ id }) {
   const [loadedId, setLoadedId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [imageFile, setImageFile] = useState(null);
   const loading = Boolean(id && loadedId !== id);
 
   useEffect(() => {
@@ -63,22 +64,37 @@ function FoodForm({ id }) {
     setFood((current) => ({ ...current, [key]: value }));
   };
 
+  const selectImage = (event) => {
+    const file = event.target.files?.[0] || null;
+    setError("");
+
+    if (file && file.size > 5 * 1024 * 1024) {
+      setImageFile(null);
+      event.target.value = "";
+      setError("Choose an image smaller than 5 MB.");
+      return;
+    }
+
+    setImageFile(file);
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     setError("");
     setSaving(true);
 
-    const foodData = {
-      name: food.name.trim(),
-      category: food.category.trim(),
-      price: Number(food.price),
-      time: food.time.trim(),
-      description: food.description.trim(),
-      image: food.image.trim(),
-      badge: food.badge.trim(),
-    };
-
     try {
+      const image = imageFile ? await uploadFoodImage(imageFile) : food.image.trim();
+      const foodData = {
+        name: food.name.trim(),
+        category: food.category.trim(),
+        price: Number(food.price),
+        time: food.time.trim(),
+        description: food.description.trim(),
+        image,
+        badge: food.badge.trim(),
+      };
+
       if (id) {
         await updateFood(id, foodData);
       } else {
@@ -196,15 +212,35 @@ function FoodForm({ id }) {
                 />
               </label>
               <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
-                Image URL *
+                Food Image *
                 <input
-                  required
                   type="url"
                   value={food.image}
                   onChange={(event) => update("image", event.target.value)}
+                  required={!imageFile}
                   placeholder="https://example.com/food.jpg"
                   className={inputClassName}
                 />
+                <span className="mt-1 block font-normal text-slate-500">
+                  Add an image URL or upload a file from this computer.
+                </span>
+              </label>
+              <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+                Upload food image
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={selectImage}
+                  className={inputClassName}
+                />
+                <span className="mt-1 block font-normal text-slate-500">
+                  JPEG, PNG, or WebP; maximum 5 MB. Uploaded images are saved in frontend/src/assets.
+                </span>
+                {imageFile && (
+                  <span className="mt-1 block font-normal text-emerald-700">
+                    Selected: {imageFile.name}
+                  </span>
+                )}
               </label>
             </div>
           </section>

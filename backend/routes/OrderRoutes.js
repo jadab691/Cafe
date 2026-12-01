@@ -3,12 +3,23 @@ import mongoose from "mongoose";
 import Customer from "../models/Customer.js";
 import Food from "../models/Food.js";
 import Order from "../models/Order.js";
+import Rider from "../models/Rider.js";
 import customerAuth from "../middleware/customerAuth.js";
 
 const router = express.Router();
 
 router.post("/", customerAuth, async (req, res) => {
-  const { name, address, phone, items, paymentMethod = "Cash on Delivery" } = req.body || {};
+  const { name, address, phone, location, items, paymentMethod = "Cash on Delivery" } = req.body || {};
+  const locationValid =
+    location &&
+    typeof location.latitude === "number" &&
+    typeof location.longitude === "number" &&
+    location.latitude >= -90 &&
+    location.latitude <= 90 &&
+    location.longitude >= -180 &&
+    location.longitude <= 180 &&
+    (location.accuracy === undefined ||
+      (typeof location.accuracy === "number" && location.accuracy >= 0));
   if (
     typeof name !== "string" ||
     !name.trim() ||
@@ -19,12 +30,13 @@ router.post("/", customerAuth, async (req, res) => {
     typeof phone !== "string" ||
     !phone.trim() ||
     phone.trim().length > 20 ||
+    !locationValid ||
     !Array.isArray(items) ||
     !items.length ||
     items.length > 50 ||
     paymentMethod !== "Cash on Delivery"
   ) {
-    return res.status(400).json({ message: "A delivery address, phone, valid items, and payment method are required." });
+    return res.status(400).json({ message: "A delivery address, phone, map location, valid items, and payment method are required." });
   }
 
   const normalizedItems = [];
@@ -94,6 +106,11 @@ router.post("/", customerAuth, async (req, res) => {
         name: name.trim() || customer.name,
         phone: phone.trim(),
         address: address.trim(),
+        location: {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          ...(typeof location.accuracy === "number" ? { accuracy: location.accuracy } : {}),
+        },
       },
       items: orderItems,
       total: subtotal + deliveryFee,
@@ -112,6 +129,7 @@ router.post("/", customerAuth, async (req, res) => {
 router.get("/mine", customerAuth, async (req, res) => {
   try {
     const orders = await Order.find({ customerId: req.customerId })
+      .populate("rider", "name phone")
       .sort({ createdAt: -1 })
       .limit(100)
       .lean();
@@ -119,6 +137,58 @@ router.get("/mine", customerAuth, async (req, res) => {
   } catch (error) {
     console.error("Could not load customer orders:", error);
     return res.status(500).json({ message: "Could not load your orders." });
+  }
+});
+
+router.post("/:orderId/rider-review", customerAuth, async (req, res) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.orderId)) {
+    return res.status(400).json({ message: "Invalid order ID." });
+  }
+
+  const { rating, comment = "" } = req.body || {};
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: "Rating must be a whole number from 1 to 5." });
+  }
+  if (typeof comment !== "string" || comment.trim().length > 500) {
+    return res.status(400).json({ message: "Review comment must be 500 characters or fewer." });
+  }
+
+  try {
+    const order = await Order.findOne({
+      _id: req.params.orderId,
+      customerId: req.customerId,
+    });
+    if (!order) return res.status(404).json({ message: "Order not found." });
+    if (order.status !== "Delivered") {
+      return res.status(409).json({ message: "You can review the rider after the order is delivered." });
+    }
+    if (!order.rider) {
+      return res.status(409).json({ message: "No rider is assigned to this order." });
+    }
+    if (order.riderReview?.reviewedAt) {
+      return res.status(409).json({ message: "This rider has already been reviewed for this order." });
+    }
+
+    order.riderReview = {
+      rating,
+      comment: comment.trim(),
+      reviewedAt: new Date(),
+    };
+    await order.save();
+
+    const rider = await Rider.findById(order.rider);
+    if (rider) {
+      const reviewCount = rider.reviewCount || 0;
+      rider.rating = ((rider.rating * reviewCount) + rating) / (reviewCount + 1);
+      rider.reviewCount = reviewCount + 1;
+      await rider.save();
+    }
+
+    await order.populate("rider", "name phone");
+    return res.status(201).json({ order });
+  } catch (error) {
+    console.error("Could not submit rider review:", error);
+    return res.status(500).json({ message: "Could not submit your rider review." });
   }
 });
 

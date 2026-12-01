@@ -6,7 +6,9 @@ async function request(path = "", options = {}) {
   const response = await fetch(`${FOODS_API_URL}${path}`, {
     ...options,
     headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.body && !(options.body instanceof FormData)
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
@@ -57,6 +59,20 @@ export async function updateFood(id, food) {
     throw new Error("The server did not return the updated food.");
   }
   return data.food;
+}
+
+export async function uploadFoodImage(file) {
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const data = await request("/upload-image", {
+    method: "POST",
+    body: formData,
+  });
+  if (!data.imagePath) {
+    throw new Error("The server did not return the uploaded image.");
+  }
+  return `${FOODS_API_URL}${data.imagePath}`;
 }
 
 export async function deleteFood(id) {

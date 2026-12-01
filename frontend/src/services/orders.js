@@ -34,3 +34,13 @@ export async function getMyOrders(token) {
   if (!Array.isArray(data.orders)) throw new Error("Invalid order history response.");
   return data.orders;
 }
+
+export async function reviewRider(token, orderId, review) {
+  const data = await request(`/${encodeURIComponent(orderId)}/rider-review`, {
+    token,
+    method: "POST",
+    body: JSON.stringify(review),
+  });
+  if (!data.order) throw new Error("The server did not return the rider review.");
+  return data.order;
+}
