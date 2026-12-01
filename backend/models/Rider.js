@@ -10,6 +10,7 @@ const riderSchema = new mongoose.Schema(
     notificationsEnabled: { type: Boolean, default: true },
     gpsEnabled: { type: Boolean, default: true },
     rating: { type: Number, default: 5, min: 0, max: 5 },
+    reviewCount: { type: Number, default: 0, min: 0 },
     completedDeliveries: { type: Number, default: 0, min: 0 },
     earnings: { type: Number, default: 0, min: 0 },
     currentOrder: {

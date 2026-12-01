@@ -9,6 +9,9 @@ import {
 } from "../../services/riders";
 
 const money = (value) => `৳${Number(value || 0).toLocaleString("en-BD")}`;
+const mapsUrl = (location) => location?.latitude != null && location?.longitude != null
+  ? `https://www.google.com/maps/dir/?api=1&destination=${location.latitude},${location.longitude}`
+  : "";
 
 export default function RiderDashboard() {
   const token = localStorage.getItem("riderToken");
@@ -141,6 +144,16 @@ export default function RiderDashboard() {
                     <p className="text-xs font-bold text-slate-400">Deliver to</p>
                     <p className="mt-1 text-lg font-black">{activeOrder.customer?.name}</p>
                     <p className="mt-1 text-sm leading-6 text-slate-500">{activeOrder.customer?.address}</p>
+                    {activeOrder.customer?.location?.latitude != null && (
+                      <a
+                        href={mapsUrl(activeOrder.customer.location)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 inline-block text-sm font-bold text-emerald-700 underline"
+                      >
+                        Open map route
+                      </a>
+                    )}
                   </div>
                   <a
                     href={`tel:${activeOrder.customer?.phone || ""}`}
@@ -179,6 +192,16 @@ export default function RiderDashboard() {
                     <div>
                       <p className="text-xs font-bold text-emerald-700">#{String(order._id).slice(-6).toUpperCase()}</p>
                       <p className="mt-1 text-sm font-bold">{order.customer?.address}</p>
+                      {order.customer?.location?.latitude != null && (
+                        <a
+                          href={mapsUrl(order.customer.location)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-block text-xs font-bold text-emerald-700 underline"
+                        >
+                          View location
+                        </a>
+                      )}
                       <p className="mt-1 text-xs text-slate-400">{order.items?.length || 0} items · COD</p>
                     </div>
                     <p className="font-black text-emerald-700">{money(order.total)}</p>

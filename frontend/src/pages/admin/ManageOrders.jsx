@@ -22,6 +22,9 @@ const filters = [
   "Cancelled",
 ];
 const money = (value) => `৳${Number(value || 0).toLocaleString("en-BD")}`;
+const mapsUrl = (location) => location?.latitude != null && location?.longitude != null
+  ? `https://www.google.com/maps/search/?api=1&query=${location.latitude},${location.longitude}`
+  : "";
 
 export default function ManageOrders() {
   const token = localStorage.getItem("adminToken");
@@ -173,6 +176,16 @@ export default function ManageOrders() {
                 <p className="font-bold">{order.customer?.name}</p>
                 <p className="text-sm text-slate-600">☎ {order.customer?.phone}</p>
                 <p className="text-sm text-slate-500">⌖ {order.customer?.address}</p>
+                {order.customer?.location?.latitude != null && order.customer?.location?.longitude != null && (
+                  <a
+                    href={mapsUrl(order.customer.location)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-block text-sm font-bold text-emerald-700 underline"
+                  >
+                    Open delivery location on map
+                  </a>
+                )}
               </div>
 
               <div className="my-4 space-y-2">

@@ -19,6 +19,9 @@ const stageAction = {
   "On the way": "Complete delivery",
 };
 const money = (value) => `৳${Number(value || 0).toLocaleString("en-BD")}`;
+const mapsUrl = (location) => location?.latitude != null && location?.longitude != null
+  ? `https://www.google.com/maps/dir/?api=1&destination=${location.latitude},${location.longitude}`
+  : "";
 
 export default function RiderDeliveries() {
   const token = localStorage.getItem("riderToken");
@@ -186,13 +189,22 @@ export default function RiderDeliveries() {
           </section>
 
           <aside className="space-y-4">
-            <div className="flex h-72 items-center justify-center rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-100 to-slate-100 text-center">
-              <div>
+            {order.customer?.location?.latitude != null && order.customer?.location?.longitude != null ? (
+              <a
+                href={mapsUrl(order.customer.location)}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-72 flex-col items-center justify-center rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-100 to-slate-100 text-center transition hover:border-emerald-300"
+              >
                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-2xl text-white shadow-lg shadow-emerald-200">⌖</span>
-                <p className="mt-4 font-black">Live route</p>
-                <p className="mt-1 text-xs text-slate-500">Connect a maps provider to enable navigation</p>
+                <p className="mt-4 font-black">Open delivery route</p>
+                <p className="mt-1 text-xs text-slate-500">Navigate to the customer's assigned location</p>
+              </a>
+            ) : (
+              <div className="flex h-72 items-center justify-center rounded-3xl border border-emerald-100 bg-slate-50 text-center">
+                <p className="text-sm font-semibold text-slate-500">No map location was assigned.</p>
               </div>
-            </div>
+            )}
             <a href={`tel:${order.customer?.phone || ""}`} className="flex h-12 items-center justify-center rounded-xl border border-emerald-100 bg-white text-sm font-bold text-emerald-700">
               ☎ Call customer
             </a>

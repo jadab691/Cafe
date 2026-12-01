@@ -4,7 +4,7 @@ This template provides a minimal setup to get React working in Vite with HMR and
 
 ## Food menu API
 
-The admin food form and customer menu use the backend `/api/foods` endpoints. By default, the frontend connects to `http://localhost:3000/api`; set `VITE_API_BASE_URL` to the backend API base URL when running the frontend against another environment. Start the backend with its MongoDB connection configured before adding or editing menu items.
+The admin food form and customer menu use the backend `/api/foods` endpoints. By default, the frontend connects to `http://localhost:3000/api`; set `VITE_API_BASE_URL` to the backend API base URL when running the frontend against another environment. Start the backend with its MongoDB connection configured before adding or editing menu items. Admins can use an image URL or upload a JPEG, PNG, or WebP (up to 5 MB); uploads are saved in `frontend/src/assets` and served by the backend.
 
 Currently, two official plugins are available:
 

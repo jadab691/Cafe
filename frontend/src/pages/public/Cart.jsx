@@ -7,6 +7,7 @@ import {
   X,
   CheckCircle,
   ArrowLeft,
+  MapPin,
 } from "lucide-react";
 import { createOrder } from "../../services/orders";
 
@@ -50,6 +51,9 @@ export default function Cart() {
   const [placedOrder, setPlacedOrder] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [orderError, setOrderError] = useState("");
+  const [deliveryLocation, setDeliveryLocation] = useState(null);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [customer, setCustomer] = useState({
     name: "",
     phone: "",
@@ -137,10 +141,43 @@ export default function Cart() {
     }));
   }
 
+  function assignCurrentLocation() {
+    if (!navigator.geolocation) {
+      setLocationError("Location services are not supported by this browser.");
+      return;
+    }
+
+    setLocationLoading(true);
+    setLocationError("");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setDeliveryLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        });
+        setLocationLoading(false);
+      },
+      (error) => {
+        const message = error.code === error.PERMISSION_DENIED
+          ? "Location permission was denied. Allow location access and try again."
+          : "Could not get your current location. Please try again.";
+        setLocationError(message);
+        setLocationLoading(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  }
+
   async function handlePlaceOrder(event) {
     event.preventDefault();
 
     if (cartItems.length === 0 || submitting) return;
+    if (!deliveryLocation) {
+      setOrderError("Assign your delivery location before placing the order.");
+      setLocationError("Current location is required.");
+      return;
+    }
     setSubmitting(true);
     setOrderError("");
     try {
@@ -148,6 +185,7 @@ export default function Cart() {
         name: customer.name,
         phone: customer.phone,
         address: customer.address,
+        location: deliveryLocation,
         paymentMethod: customer.payment,
         items: cartItems.map((item) => ({
           foodId: String(item.id),
@@ -499,6 +537,31 @@ export default function Cart() {
                   rows={3}
                   className="w-full resize-y rounded-xl border border-stone-200 px-4 py-3 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
                 />
+              </div>
+
+              <div>
+                <p className="mb-2 text-sm font-semibold">Delivery Location</p>
+                <button
+                  type="button"
+                  onClick={assignCurrentLocation}
+                  disabled={locationLoading}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-bold text-orange-700 transition hover:border-orange-300 hover:bg-orange-100 disabled:cursor-wait disabled:opacity-60"
+                >
+                  <MapPin size={18} />
+                  {locationLoading
+                    ? "Getting your location..."
+                    : deliveryLocation
+                      ? "Update current location"
+                      : "Assign current location"}
+                </button>
+                {deliveryLocation && (
+                  <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                    Location assigned · {deliveryLocation.latitude.toFixed(5)}, {deliveryLocation.longitude.toFixed(5)}
+                  </p>
+                )}
+                {locationError && (
+                  <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{locationError}</p>
+                )}
               </div>
 
               <div>

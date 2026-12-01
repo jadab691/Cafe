@@ -32,6 +32,12 @@ export async function getAdminOrders(token) {
   return data.orders;
 }
 
+export async function getRiderReviews(token) {
+  const data = await request("/rider-reviews", { token });
+  if (!Array.isArray(data.reviews)) throw new Error("Invalid rider reviews response.");
+  return data.reviews;
+}
+
 export async function updateAdminOrder(token, id, updates) {
   const data = await request(`/orders/${encodeURIComponent(id)}/status`, {
     token,
